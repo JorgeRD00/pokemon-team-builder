@@ -108,15 +108,16 @@ export default function App() {
   }, [team]);
 
   useEffect(() => {
-    fetch('https://pokeapi.co/api/v2/pokemon?limit=1025')
+    fetch('https://pokeapi.co/api/v2/pokemon?limit=1500')
       .then((res) => res.json())
       .then((data) => {
         if (Array.isArray(data.results)) {
           setPokemonIndex(
-            data.results.map((item: { name: string }, i: number) => ({
-              name: item.name,
-              id: i + 1,
-            }))
+            data.results.map((item: { name: string; url: string }) => {
+              const parts = item.url.split('/').filter(Boolean);
+              const id = Number(parts[parts.length - 1]) || 0;
+              return { name: item.name, id };
+            })
           );
         }
       })
@@ -238,7 +239,7 @@ export default function App() {
                         onMouseDown={() => addPokemon(s.name)}
                         className="flex w-full items-center justify-between px-4 py-2 text-left text-sm capitalize text-slate-200 transition hover:bg-slate-800 hover:text-white"
                       >
-                        <span>{s.name}</span>
+                        <span>{s.name.replace(/-/g, ' ')}</span>
                         <span className="font-mono text-xs text-slate-500">#{String(s.id).padStart(4, '0')}</span>
                       </button>
                     </li>
@@ -307,7 +308,7 @@ export default function App() {
                   ✕
                 </button>
                 <img src={member.sprite} alt={member.name} className="h-24 w-24 object-contain" />
-                <p className="mt-2 text-sm font-semibold capitalize text-white">{member.name}</p>
+                <p className="mt-2 text-sm font-semibold capitalize text-white">{member.name.replace(/-/g, ' ')}</p>
                 <p className="text-[11px] text-slate-500">BST {member.bst}</p>
                 <div className="mt-2 flex flex-wrap justify-center gap-1">
                   {member.types.map((t) => (
