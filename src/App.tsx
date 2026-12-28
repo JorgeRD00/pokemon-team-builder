@@ -8,6 +8,11 @@ interface TeamMember {
   bst: number;
 }
 
+interface PokemonIndexItem {
+  name: string;
+  id: number;
+}
+
 const STORAGE_KEY = 'pokesynergy-team-v1';
 
 const PRESETS = ['charizard', 'garchomp', 'gengar', 'lucario', 'gardevoir', 'greninja'];
@@ -95,10 +100,36 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pokemonIndex, setPokemonIndex] = useState<PokemonIndexItem[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(team));
   }, [team]);
+
+  useEffect(() => {
+    fetch('https://pokeapi.co/api/v2/pokemon?limit=1025')
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data.results)) {
+          setPokemonIndex(
+            data.results.map((item: { name: string }, i: number) => ({
+              name: item.name,
+              id: i + 1,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const suggestions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return pokemonIndex
+      .filter((p) => p.name.includes(q) || String(p.id).startsWith(q))
+      .slice(0, 8);
+  }, [query, pokemonIndex]);
 
   async function addPokemon(nameOrId: string) {
     const clean = nameOrId.trim().toLowerCase();
@@ -130,6 +161,7 @@ export default function App() {
       };
       setTeam((prev) => [...prev, member]);
       setQuery('');
+      setShowDropdown(false);
     } catch {
       setError('Unable to reach PokéAPI. Please try again.');
     } finally {
@@ -177,16 +209,43 @@ export default function App() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              addPokemon(query);
+              if (suggestions.length > 0 && !/^\d+$/.test(query.trim())) {
+                addPokemon(suggestions[0].name);
+              } else {
+                addPokemon(query);
+              }
             }}
-            className="flex flex-col gap-3 sm:flex-row"
+            className="relative flex flex-col gap-3 sm:flex-row"
           >
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Pokémon by name or ID (e.g. pikachu, 6, dragonite)..."
-              className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm outline-none focus:border-rose-400"
-            />
+            <div className="relative flex-1">
+              <input
+                value={query}
+                onFocus={() => setShowDropdown(true)}
+                onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setShowDropdown(true);
+                }}
+                placeholder="Search Pokémon by name or ID (e.g. char, pika, 25)..."
+                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm outline-none focus:border-rose-400"
+              />
+              {showDropdown && suggestions.length > 0 && (
+                <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-slate-700 bg-slate-900 py-1 shadow-xl">
+                  {suggestions.map((s) => (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        onMouseDown={() => addPokemon(s.name)}
+                        className="flex w-full items-center justify-between px-4 py-2 text-left text-sm capitalize text-slate-200 transition hover:bg-slate-800 hover:text-white"
+                      >
+                        <span>{s.name}</span>
+                        <span className="font-mono text-xs text-slate-500">#{String(s.id).padStart(4, '0')}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <button
               type="submit"
               disabled={loading || team.length >= 6}
